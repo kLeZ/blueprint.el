@@ -849,6 +849,8 @@ If the project root has a =CRONOPROGRAMMA.org= or =TODO.org= (=blueprint-milesto
 
 =blueprint-add-question= (=C-c b Q=) also asks for an optional tag, which ends up on the line as =[TAG: tag]=. A question is closed with =M-x blueprint-answer-question=: the line becomes =- ANSWERED [date] text [SOURCE: source]=. It stops counting in the health score, dashboard and lint, but stays in the file with the source of the answer, following the method's =[SOURCE: X]= convention. The question list (=C-c b q=) shows Tag and State and filters by tag (=t=) and by state (=s=); the open entries of the list match the QUESTION column of the dashboard. Lines written by earlier versions stay valid and open.
 
+In the export =blueprint-export-answered-questions= controls what the reader sees of those answered rows (the source file is never changed): =hide= (the default) omits them from the exported document, so "Open Questions" lists only open questions; =plain= keeps them in place without the =ANSWERED= keyword; =section= puts them in a separate list at the end of their section, under a localized subheading (in the document language) and without the =ANSWERED= keyword; =as-is= exports them as they are, keyword included.
+
 ** Triage in org-agenda
 
 =M-x blueprint-agenda= (=C-c b U=) regenerates =.blueprint/agenda.org= and opens the Org agenda on that file: every QUESTION and FIXME of the document becomes a TODO entry with a link to where it came from. Deadlines (=DEADLINE=), dates (=SCHEDULED=) and states (TODO/DONE) set by hand are preserved across refreshes. With =blueprint-agenda-add-to-org-agenda= the file also joins the user's =org-agenda-files=.

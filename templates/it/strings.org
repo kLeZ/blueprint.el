@@ -18,6 +18,9 @@ File gestito da Blueprint: la versione del pacchetto con cui il progetto è stat
 * date
 Data
 
+* answered-questions-heading
+Domande con risposta
+
 * agenda-file-title
 Blueprint — punti aperti del documento
 

@@ -314,6 +314,161 @@ Deletes from the last match backward so earlier positions stay valid."
 
 (add-hook 'org-export-before-parsing-functions #'blueprint--strip-question-keywords)
 
+;;; --- Answered questions ---
+
+(defcustom blueprint-export-answered-questions 'hide
+  "Choose how the export handles list items closed with ANSWERED.
+A row closed by `blueprint-answer-question' starts with \"ANSWERED\",
+as in \"- ANSWERED [2026-11-18] text [SOURCE: x]\".  Source files are
+never changed.
+
+`hide' (the default): omit these items from the exported document, so
+the reader sees only open questions; the history stays in the source
+files and in `blueprint-list-questions'.
+`plain': keep them where they are, without the ANSWERED keyword.
+`section': list them at the end of their enclosing section, under a
+subheading in the document language, without the ANSWERED keyword.
+`as-is': leave them as Org exports them, keyword included."
+  :type '(choice (const :tag "Omit answered items from the export" hide)
+                 (const :tag "Keep them in place, without ANSWERED" plain)
+                 (const :tag "Separate list at the end of the section" section)
+                 (const :tag "Leave them as they are" as-is))
+  :group 'blueprint)
+
+(defconst blueprint--answered-keyword-regexp "ANSWERED\\(?:[ \t]+\\|$\\)"
+  "Regexp of the ANSWERED marker at the start of a list item's text.")
+
+(defun blueprint--answered-item-p (item)
+  "Return non-nil when ITEM is a list item starting with ANSWERED.
+The match is case-sensitive, as for QUESTION."
+  (let ((begin (org-element-property :contents-begin item)))
+    (and begin
+         (save-excursion
+           (goto-char begin)
+           (let ((case-fold-search nil))
+             (looking-at-p blueprint--answered-keyword-regexp))))))
+
+(defun blueprint--answered-items (tree)
+  "Return the outermost ANSWERED items of TREE, in document order.
+An item nested inside another ANSWERED item is left out: removing
+the outer item removes it as well, and two nested ranges would
+overlap."
+  (cl-remove-if
+   (lambda (it)
+     (cl-some (lambda (anc)
+                (and (eq (org-element-type anc) 'item)
+                     (blueprint--answered-item-p anc)))
+              (org-element-lineage it)))
+   (org-element-map tree 'item
+     (lambda (it) (and (blueprint--answered-item-p it) it)))))
+
+(defun blueprint--answered-text (item)
+  "Return the text of ITEM without ANSWERED, trimmed to one paragraph.
+A nested list inside ITEM is not part of the returned text."
+  (let* ((begin (org-element-property :contents-begin item))
+         (sublist (cl-find-if (lambda (el) (eq (org-element-type el) 'plain-list))
+                              (org-element-contents item)))
+         (end (if sublist
+                  (org-element-property :begin sublist)
+                (org-element-property :contents-end item))))
+    (save-excursion
+      (goto-char begin)
+      (let ((case-fold-search nil))
+        (when (looking-at blueprint--answered-keyword-regexp)
+          (setq begin (match-end 0)))))
+    (string-trim (buffer-substring-no-properties begin end))))
+
+(defun blueprint--answered-section-place (tree hl)
+  "Return (LEVEL . POS) for the separate answered list belonging to HL.
+HL is an enclosing headline of TREE, or nil.  LEVEL is one deeper
+than HL's (1 when HL is nil); POS is the start of the next headline
+of any level (so it lands before HL's subsections, not inside them),
+or point-max when no headline follows."
+  (let* ((level (if hl (1+ (org-element-property :level hl)) 1))
+         (from (if hl (org-element-property :begin hl) (point-min)))
+         next)
+    (org-element-map tree 'headline
+      (lambda (h2)
+        (when (and (not next) (> (org-element-property :begin h2) from))
+          (setq next (org-element-property :begin h2)))))
+    (cons level (or next (point-max)))))
+
+(defun blueprint--move-answered-items (tree items)
+  "Move the texts of ANSWERED ITEMS to a separate list per section.
+TREE and ITEMS come from the buffer before any edit.  Each group is
+inserted at the end of its enclosing section with a heading in the
+document language (`answered-questions-heading' in strings.org)."
+  (let (groups ranges)
+    (dolist (it items)
+      (let* ((place (blueprint--answered-section-place
+                     tree (org-element-lineage it '(headline))))
+             (marker (copy-marker (cdr place)))
+             (key (cons (cdr place) (car place)))
+             (entry (cl-find key groups :key #'car :test #'equal)))
+        (unless entry
+          (setq entry (list key (car place) marker))
+          (push entry groups))
+        (setcdr (cddr entry)
+                (cons (blueprint--answered-text it) (cdddr entry))))
+      (push (cons (org-element-property :begin it)
+                  (org-element-property :end it))
+            ranges))
+    (dolist (r (sort ranges (lambda (a b) (> (car a) (car b)))))
+      (delete-region (car r) (cdr r)))
+    (dolist (g (sort groups (lambda (a b) (> (marker-position (caddr a))
+                                            (marker-position (caddr b))))))
+      (let* ((marker (caddr g))
+             (level (cadr g))
+             (texts (reverse (cdddr g)))
+             (items-str (mapconcat (lambda (s) (concat "- " s)) texts "\n")))
+        (goto-char (marker-position marker))
+        (let* ((prev (if (bobp) "\n"
+                       (buffer-substring-no-properties
+                        (max (point-min) (- (point) 2)) (point))))
+               (prefix (cond ((or (string-suffix-p "\n\n" prev) (bobp)) "")
+                             ((string-suffix-p "\n" prev) "\n")
+                             (t "\n\n"))))
+          (insert prefix
+                  (format "%s %s\n\n%s\n\n"
+                          (make-string level ?*)
+                          (blueprint--l10n 'answered-questions-heading)
+                          items-str)))))))
+
+(defun blueprint--export-answered-questions (_backend)
+  "Handle ANSWERED list items in the export buffer.
+What they become is set by `blueprint-export-answered-questions'.
+Runs on `org-export-before-parsing-functions', after #+INCLUDE:
+files have been expanded, so answers in included files are covered
+too.  Items are found with `org-element', so ANSWERED in prose, in
+example or source blocks and case variants are not touched.  Only
+the export copy is edited; source files never change."
+  (unless (eq blueprint-export-answered-questions 'as-is)
+    (let* ((tree (org-element-parse-buffer))
+           (items (blueprint--answered-items tree)))
+      (when items
+        (pcase blueprint-export-answered-questions
+          ('plain
+           (let (ranges)
+             (dolist (it items)
+               (let ((b (org-element-property :contents-begin it)))
+                 (save-excursion
+                   (goto-char b)
+                   (let ((case-fold-search nil))
+                     (looking-at "ANSWERED[ \t]*"))
+                   (push (cons b (match-end 0)) ranges))))
+             (dolist (r (sort ranges (lambda (a b) (> (car a) (car b)))))
+               (delete-region (car r) (cdr r)))))
+          ('hide
+           (dolist (r (sort (mapcar (lambda (it) (cons (org-element-property :begin it)
+                                                      (org-element-property :end it)))
+                                    items)
+                            (lambda (a b) (> (car a) (car b)))))
+             (delete-region (car r) (cdr r))))
+          ('section
+           (blueprint--move-answered-items tree items)))))))
+
+(add-hook 'org-export-before-parsing-functions #'blueprint--export-answered-questions)
+
 (defconst blueprint--result-affiliated-regexp
   "^[ \t]*#\\+\\(?:CAPTION\\|NAME\\|ATTR_[[:alnum:]_-]+\\)\\(?:\\[.*\\]\\)?:"
   "Affiliated keyword lines of a src block that belong to its results.

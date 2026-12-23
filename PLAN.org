@@ -165,7 +165,7 @@ The three commands are in the Transient menu as a third row, *Functional*, on th
 
 --------------
 
-* TODO Phase 9 --- New features (ideas) [40/41]
+* TODO Phase 9 --- New features (ideas) [41/42]
 ** DONE 9.1 Automatic changelog
 CLOSED: [2026-11-01 Sun]
 Generate a =CHANGELOG.org= file from git commit messages and ADRs. Command: =blueprint-changelog-generate=.
@@ -488,6 +488,12 @@ Found on the demo project (2026-11-16): =blueprint-generate-enterprise-c4= emitt
 
 ** WAIT 9.41 Enterprise C4: components drawn as systems
 Found on the demo project (2026-11-16): =blueprint-generate-enterprise-c4= turns every component into a level-1 =System(...)=, so the context view shows parts of one system (=database=, =notifiche=) as systems of their own, next to the real external ones. In C4 they are containers of a single system in scope. Accepted for now by the user. To decide: whether the generated view should draw one =System= per system in scope (which needs a way to group components into systems, see also 9.9) or keep one per component and say so in the template's guide.
+
+** DONE 9.42 Answered questions printed in the exported document
+CLOSED: [2026-12-23 Wed]
+Found on the pilot project (2026-11-18): =blueprint--strip-question-keywords= (9.17) removes the =QUESTION= keyword from open questions, but a row closed with =blueprint-answer-question= (9.12) is exported as it is: =- ANSWERED [2026-11-18] text [SOURCE: x]= is printed under the "Open Questions" heading of the delivered document, with the keyword, the date and the source marker. So a project that wants to keep the history in the source has to delete answered rows by hand before every export, which is what 9.12 meant to avoid. To decide: drop =ANSWERED= items from the export (the history stays in the source, the reader sees only open questions), or print them in a separate list with the date and source but without the keyword. Either way, a test with an =ANSWERED= row next to a =QUESTION= row in =test/blueprint-test-export.el=.
+
+*Done (2026-12-23)*: user decision: drop =ANSWERED= items from the export by default, with a =defcustom= for the other choices. =blueprint-export-answered-questions= (in =blueprint-export.el=): =hide= (default, omits the item from the export copy, history kept in the source and in the question list), =plain= (in place, without the =ANSWERED= keyword), =section= (separate list at the end of the enclosing section body, before any subsection, under a localized subheading from the new =answered-questions-heading= key of =strings.org=, with date and source and without the keyword) and =as-is= (previous behavior). =blueprint--export-answered-questions= on =org-export-before-parsing-functions= (after =#+INCLUDE:= expansion) finds items with =org-element=, case-sensitively, and removes only the outermost matching items so nested ranges never overlap. Five tests in =test/blueprint-test-export.el= (including an =ANSWERED= next to a =QUESTION= row, nested and empty lists, all modes and languages, and a file included via =#+INCLUDE:= with source unchanged).
 
 --------------
 

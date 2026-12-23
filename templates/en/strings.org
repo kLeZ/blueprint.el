@@ -18,6 +18,9 @@ File managed by Blueprint: the package version the project was created or upgrad
 * date
 Date
 
+* answered-questions-heading
+Answered questions
+
 * agenda-file-title
 Blueprint: open points of the document
 

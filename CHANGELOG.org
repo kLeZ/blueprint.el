@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. Versions follow
 - A link to an Org file outside the document, such as an ADR, is exported as plain text: see the new option =blueprint-export-outside-links= (=keep= restores the previous behavior).
 - *Visible change for CI*: the lint reports links to Org files that do not exist and links to a section that the target file does not have.
 
+** Answered questions out of the exported "Open Questions"
+- A row closed with =blueprint-answer-question= (=- ANSWERED [date] text [SOURCE: x]=) no longer reaches the exported document by default: the reader sees only open questions, while the answer history stays in the =.org= source and in the question list. Set =blueprint-export-answered-questions= to =plain= (keep them in place without the =ANSWERED= keyword), =section= (a separate list at the end of each section, under a heading in the document language) or =as-is= (the behavior until now).
+
 * 0.5.0 — 2026-11-17
 
 Documents in English or Italian, and the repository ready for outside contributors. ERT suite from 567 to 602 tests.

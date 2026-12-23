@@ -82,6 +82,143 @@ document keyword; only actual keyword nodes should be stripped."
   (should (memq #'blueprint--strip-question-keywords
                 org-export-before-parsing-functions)))
 
+;;; --- Answered questions in the export (PLAN 9.42) ---
+
+(ert-deftest blueprint-test-export/answered-hook-registered ()
+  "Loading blueprint-export.el registers the answered-questions hook."
+  (should (memq #'blueprint--export-answered-questions
+                org-export-before-parsing-functions)))
+
+(ert-deftest blueprint-test-export/answered-hidden-next-to-open-question ()
+  "Default export drops ANSWERED rows next to QUESTION rows, and
+leaves prose, lowercase variants and example blocks alone."
+  (with-temp-buffer
+    (org-mode)
+    (insert "* Open Questions\n\n"
+            "- QUESTION Who owns the refund flow?\n"
+            "- ANSWERED [2026-11-18] Who owns the refund flow [SOURCE: CTO]\n"
+            "- A plain item mentioning ANSWERED in the middle\n"
+            "- answered lowercase is prose, not a marker\n\n"
+            "#+BEGIN_EXAMPLE\n"
+            "- ANSWERED [2026-11-18] sample inside an example\n"
+            "#+END_EXAMPLE\n\n"
+            "* Next\n\nBody text.\n")
+    (let ((blueprint-export-answered-questions 'hide))
+      (blueprint--export-answered-questions 'html))
+    (blueprint--strip-question-keywords 'html)
+    (let ((content (buffer-string)))
+      (should (string-match-p "^- Who owns the refund flow\\?$" content))
+      (should-not (string-match-p "SOURCE: CTO" content))
+      (should-not (string-match-p "2026-11-18] Who owns" content))
+      (should (string-match-p "mentioning ANSWERED in the middle" content))
+      (should (string-match-p "answered lowercase is prose" content))
+      (should (string-match-p "^- ANSWERED \\[2026-11-18\\] sample inside an example$"
+                              content))
+      (should (string-match-p "^\\* Next$" content))
+      (should (string-match-p "Body text\\." content)))))
+
+(ert-deftest blueprint-test-export/answered-nested-and-empty-list-html ()
+  "Removing whole ANSWERED items never overlaps nested ranges or
+breaks a list reduced to zero items."
+  (let* ((org-export-use-babel nil)
+         (html
+          (with-temp-buffer
+            (org-mode)
+            (insert "#+TITLE: T\n\n* Open Questions\n\n"
+                    "- ANSWERED [2026-11-18] Outer answer [SOURCE: x]\n"
+                    "  - ANSWERED [2026-11-19] Nested answer\n"
+                    "- Note item with sub-answer:\n"
+                    "  - ANSWERED [2026-11-20] Child answer\n"
+                    "  - Ordinary sibling kept\n\n"
+                    "* Only Answers\n\n"
+                    "- ANSWERED [2026-11-18] Sole answer one\n"
+                    "- ANSWERED [2026-11-19] Sole answer two\n\n"
+                    "* After\n\nText after.\n")
+            (let ((blueprint-export-answered-questions 'hide))
+              (org-export-as 'html nil nil t)))))
+    (dolist (gone '("Outer answer" "Nested answer" "Child answer"
+                    "Sole answer one" "Sole answer two" "ANSWERED"))
+      (let ((case-fold-search nil))
+        (should-not (string-match-p gone html))))
+    (dolist (kept '("Note item with sub-answer:" "Ordinary sibling kept"
+                    "Only Answers" "After" "Text after."))
+      (should (string-match-p (regexp-quote kept) html)))))
+
+(ert-deftest blueprint-test-export/answered-modes-plain-section-as-is ()
+  "The plain, section and as-is values of the defcustom."
+  (let ((sample (concat "* Open Questions\n\n"
+                        "- QUESTION Still open?\n"
+                        "- ANSWERED [2026-11-18] Closed one [SOURCE: CTO]\n"
+                        "- ANSWERED [2026-11-19] Closed two\n\n"
+                        "** Details\n\n"
+                        "- ANSWERED [2026-11-20] Closed in sub\n\n"
+                        "* Next\n\nBody of next.\n")))
+    ;; as-is leaves everything untouched.
+    (with-temp-buffer
+      (org-mode)
+      (insert sample)
+      (let ((blueprint-export-answered-questions 'as-is))
+        (blueprint--export-answered-questions 'html))
+      (should (equal (buffer-string) sample)))
+    ;; plain keeps the rows where they are, without ANSWERED.
+    (with-temp-buffer
+      (org-mode)
+      (insert sample)
+      (let ((blueprint-export-answered-questions 'plain))
+        (blueprint--export-answered-questions 'html))
+      (let ((content (buffer-string))
+            (case-fold-search nil))
+        (should-not (string-match-p "ANSWERED" content))
+        (should (string-match-p "- QUESTION Still open\\?" content))
+        (should (string-match-p "- \\[2026-11-18\\] Closed one \\[SOURCE: CTO\\]" content))
+        ;; Before the subheading: stayed in place.
+        (should (< (string-match "Closed one" content)
+                   (string-match "\\*\\* Details" content)))))
+    ;; section moves them to one sublist per enclosing section, localized.
+    (dolist (case '(("en" . "Answered questions") ("it" . "Domande con risposta")))
+      (with-temp-buffer
+        (org-mode)
+        (insert sample)
+        (let ((blueprint-export-answered-questions 'section)
+              (blueprint--language (car case)))
+          (blueprint--export-answered-questions 'html))
+        (let ((content (buffer-string))
+              (case-fold-search nil))
+          (should-not (string-match-p "ANSWERED" content))
+          (should (string-match-p "- QUESTION Still open\\?" content))
+          (should (string-match-p (regexp-quote (concat "* " (cdr case))) content))
+          ;; Section title sits inside Open Questions, before Details;
+          ;; the sub's own list sits inside Details, before Next.
+          (should (< (string-match (concat "^" (regexp-quote "* Open Questions")) content)
+                     (string-match (concat "^" (regexp-quote (concat "** " (cdr case)))) content)
+                     (string-match (concat "^" (regexp-quote "** Details")) content)
+                     (string-match (concat "^" (regexp-quote (concat "*** " (cdr case)))) content)
+                     (string-match (concat "^" (regexp-quote "* Next")) content)))
+          (should (string-match-p "- \\[2026-11-20\\] Closed in sub" content))
+          (should (string-match-p "Body of next\\." content)))))))
+
+(ert-deftest blueprint-test-export/answered-in-included-file-source-untouched ()
+  "Answers in a file included by master.org are hidden in the export
+while the .org file on disk keeps the ANSWERED history."
+  (blueprint-test--with-project
+    (let* ((arc42 (blueprint-test--write-component
+                   "svc" "#+TITLE: svc\n\n* Open Questions\n\n- QUESTION Open from file?\n- ANSWERED [2026-11-18] Closed from file [SOURCE: code]\n"))
+           (before (with-temp-buffer (insert-file-contents arc42) (buffer-string)))
+           (master (expand-file-name "master.org" default-directory))
+           html)
+      (with-temp-file master
+        (insert "#+TITLE: Assessment Master\n\n"
+                (format "#+INCLUDE: %S :minlevel 2\n" arc42)))
+      (let ((org-export-use-babel nil))
+        (with-current-buffer (find-file-noselect master)
+          (setq html (org-export-as 'html nil nil t))))
+      (should (string-match-p "Open from file\\?" html))
+      (should-not (string-match-p "Closed from file" html))
+      (let ((case-fold-search nil))
+        (should-not (string-match-p "ANSWERED" html)))
+      (should (equal (with-temp-buffer (insert-file-contents arc42) (buffer-string))
+                     before)))))
+
 (ert-deftest blueprint-test-export/hook-registered ()
   "Loading blueprint-export.el registers the title-stripping hook."
   (should (memq #'blueprint--strip-duplicate-titles
