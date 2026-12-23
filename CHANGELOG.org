@@ -5,6 +5,13 @@
 
 All notable changes to this project are documented in this file. Versions follow [[https://semver.org][Semantic Versioning]].
 
+* Unreleased
+
+** Links between the files of the document
+- A link from one file of the document to another (=[[file:glossary.org::*Order][order]]=) leads to the right section of the exported PDF, ODT, HTML and DOCX. Until now it was exported as a link to a file the reader does not have. The two links of the =master.org= template to =references.org= are fixed too.
+- A link to an Org file outside the document, such as an ADR, is exported as plain text: see the new option =blueprint-export-outside-links= (=keep= restores the previous behavior).
+- *Visible change for CI*: the lint reports links to Org files that do not exist and links to a section that the target file does not have.
+
 * 0.5.0 — 2026-11-17
 
 Documents in English or Italian, and the repository ready for outside contributors. ERT suite from 567 to 602 tests.

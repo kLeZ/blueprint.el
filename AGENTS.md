@@ -163,6 +163,7 @@ Tests in `test/` use ERT. The macro `blueprint-test--with-project` creates a tem
 | `blueprint-test-capture.el`    | Target of the glossary org-capture template (regression, not full coverage)                                                                                                                      |
 | `blueprint-test-e2e.el`        | Full project lifecycle                                                                                                                                                                           |
 | `blueprint-test-export.el`     | Duplicate title in multi-file export, headless PlantUML config, ODT style check, diagram captions, footnotes in ODT (9.16)                                                                       |
+| `blueprint-test-links.el`      | Links between files in the export (heading, target, name, id, whole file, nested includes, outside files) and in the lint                                                                        |
 | `blueprint-test-keys.el`       | Transient and command map with the same keys, keys and commands cited in the real USAGE.org/README.org (requires `blueprint.el`)                                                                 |
 | `blueprint-test-ci.el`         | JSON report for CI (`blueprint--ci-report-object`, file writing)                                                                                                                                 |
 | `blueprint-test-history.el`    | Metrics history: record, dedup, line parsing, SVG chart, sync integration                                                                                                                        |
@@ -221,6 +222,18 @@ Missing marker pairs are silently skipped (backward compatible). `blueprint--gen
 ## ODT styles check
 
 `blueprint-check-odt-styles` (`blueprint-export.el`) exports master.org to ODT, then diffs every style `content.xml` references against what `#+ODT_STYLES_FILE:` (styles.xml) and content.xml's own automatic-styles define. Only a style also present in the bundled `OrgOdtStyles.xml` (`org-odt-styles-dir`) is reported, to avoid false positives from references that have no explicit definition even in a stock export (e.g. `Sect1`, part of Org's own table-of-contents scaffolding). The pure computation lives in `blueprint--check-odt-styles-missing` (no message/buffer/`kill-emacs`); `blueprint-check-odt-styles` (interactive buffer) and `blueprint-ci-check-odt-styles` (`blueprint-ci.el`, batch exit code) both build on it, the same split as `blueprint--lint-component` vs. `blueprint-lint`/`blueprint-ci-lint`. Requires `unzip`. Not part of `blueprint-ci-validate`: opt-in, since it needs a real ODT export and only applies to a project with a corporate `#+ODT_STYLES_FILE:`.
+
+## Links between the files of the document
+
+`blueprint-links.el` makes a link from one included file to another work in the export of `master.org`. Org expands `#+INCLUDE:` and forgets which text came from which file, so the module works in two steps. While Org expands the includes, `:around` advices on `org-export-expand-include-keyword` (decides whether the export is that of a `master.org`) and `org-export--prepare-file-contents` (a private Org function, present with the same arguments from Org 9.6 to 9.8) put sentinel comments around the text of each file. Then `blueprint--resolve-document-links`, on `org-export-before-parsing-functions`, removes the sentinels and rewrites the links. Traps:
+
+- the base directory of a relative link is not always the one of its file: Org rewrites the links of an included file relative to the including one, except in a nested include with Org 9.6, where it does not. `blueprint--link-around-prepare` derives the base from the `includer` argument, never from the file alone;
+- a heading the export leaves out must never be a target: the export would stop with "Unable to resolve link";
+- edits go from the end of the buffer to the start, and new `CUSTOM_ID`s are added last, on markers;
+- an export that is not of a `master.org` must not change: the advices are global;
+- rewritten links are `[[#id]]` (`custom-id` type): Org's ODT backend writes a custom-id href from `:CUSTOM_ID` but names heading bookmarks with `org-export-get-reference`, so for ODT `blueprint--resolve-document-links` adds a buffer-local `org-export-filter-link-functions` filter (`blueprint--link-odt-custom-id-href`) that points the href to the bookmark reference. Without it those links have no target bookmark in `content.xml`.
+
+The lint (`blueprint--link-problems`) uses the same search (`blueprint--link-find`), so the two never disagree on what a link means.
 
 ## Assessment methodology
 

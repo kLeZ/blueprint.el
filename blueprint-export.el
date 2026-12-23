@@ -17,6 +17,7 @@
 
 (require 'blueprint-core)
 (require 'blueprint-c4)
+(require 'blueprint-links)
 (require 'cl-lib)
 (require 'ox)
 (require 'ox-odt)

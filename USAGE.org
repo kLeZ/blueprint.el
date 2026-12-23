@@ -612,7 +612,8 @@ Checks:
 - mandatory sections missing in =arc42.org= (only there: the other files do not have the arc42 headings);
 - dependencies on components that do not exist (dangling dependencies), and in-scope components that depend on out-of-scope ones;
 - in every file of the document (=master.org= and the included files, components or not): too many =QUESTION=/=TBD=/=FIXME= (above =blueprint-lint-marker-threshold=) and files with no content;
-- =#+INCLUDE:= lines pointing to files that do not exist.
+- =#+INCLUDE:= lines pointing to files that do not exist;
+- links to Org files that do not exist, and links to a section that a file of the document does not have. A link to an existing file outside the document is fine.
 
 Warnings about a component file other than =arc42.org= read =component/functional.org: ...=; those about other files use the path relative to the root (=nfr/risks.org: ...=). =blueprint-ci-lint=, =blueprint-ci-validate= and the pre-delivery check use the same lint.
 
@@ -749,6 +750,21 @@ Pipeline: Org mode, then LaTeX, then PDF (through Org's exporter). It does not a
 #+end_src
 
 Opens =master.org= and hands over to Org's standard menu (=org-export-dispatch=): any backend Org knows (ODT, PDF, HTML, ASCII, ...) and any per-file option Org already supports (=#+ODT_STYLES_FILE:=, =#+LATEX_CLASS:= and so on) are chosen there, instead of being fixed in advance by =blueprint-export-backend=. =M-x blueprint-export= (=C-c b E=) stays the shortcut that always uses the default backend.
+
+** Links between the files of the document
+
+A link to another file of the document works in Emacs, where it opens the file, and in the exported document, where it leads to the section:
+
+| Link                                   | Where it leads in the exported document                                                    |
+|----------------------------------------+--------------------------------------------------------------------------------------------|
+| =[[file:glossary.org::*Order][order]]= | the heading =Order= of =glossary.org=                                                      |
+| =[[file:glossary.org::#order][order]]= | the heading with that =CUSTOM_ID=                                                          |
+| =[[file:glossary.org::order][order]]=  | the section with the target =<<order>>=, the =#+NAME: order= or, failing that, the heading |
+| =[[file:glossary.org][glossary]]=      | the start of the file: the heading right above its =#+INCLUDE:=, or its first heading      |
+
+The path is relative to the file the link is written in. When the section is not found, the link leads to the start of the file and the lint reports it. A link to an Org file that =master.org= does not include (an ADR, a note) is exported as its description, without a link: set =blueprint-export-outside-links= to =keep= to leave it as Org exports it. Links to web pages, images and files that are not Org do not change, and neither do the source files.
+
+Known limits: a =CUSTOM_ID= must be unique in the whole document, not only in its file; a link by line number or by =/regexp/= leads to the start of the file; =id:= links are left to Org.
 
 ** Headless CI
 

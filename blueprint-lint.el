@@ -18,6 +18,7 @@
 (require 'blueprint-core)
 (require 'blueprint-health)
 (require 'blueprint-c4)
+(require 'blueprint-links)
 
 (defcustom blueprint-lint-marker-threshold 5
   "Number of unresolved markers before the linter emits a warning."
@@ -198,7 +199,7 @@ does not exist is a warning too.  This is the one lint used by
                     (list (format "%s: included file \"%s\" not found"
                                   (file-relative-name (cdr miss) root)
                                   (file-relative-name (car miss) root))))))
-    warnings))
+    (append warnings (blueprint--link-problems))))
 
 ;;;###autoload
 (defun blueprint-lint ()

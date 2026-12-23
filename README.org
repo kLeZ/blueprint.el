@@ -581,6 +581,7 @@ blueprint.el/
 ├── blueprint-references.el  # Reference tracking
 ├── blueprint-sync.el        # Master file synchronization (3 sections)
 ├── blueprint-search.el      # Ripgrep/grep project search
+├── blueprint-links.el       # Links between the files of the document, in the export
 ├── blueprint-export.el      # Org-native export (PDF, ODT, HTML, DOCX)
 ├── blueprint-async.el       # Background threads for export/tangle
 ├── blueprint-watch.el       # Auto-tangle and watch minor modes
