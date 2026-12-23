@@ -1,47 +1,43 @@
 #+TITLE: Session Context
-#+VERSION: 3.2
+#+VERSION: 3.3
 #+CREATED: 2026-09-26T13:30:00+02:00
-#+UPDATED: 2026-12-23T17:42:00+01:00
+#+UPDATED: 2026-12-23T18:00:00+01:00
 #+STATUS: active
 
 * Current Task
-Feature work for release 0.6.0 is committed on local =main=. =blueprint-handoff.org= was deleted by owner instruction and never committed. The release commit bumping =Version:= to =0.6.0= in =blueprint.el= and renaming =* Unreleased= to =* 0.6.0= in =CHANGELOG.org= follows immediately on local =main= (kept as a separate commit because =release.yml= fires on pushes to =main= that touch =blueprint.el=, and does not wait for =test.yml= or =lint.yml=). Pushing is left to the owner.
+Release 0.6.0 is published on GitHub. Local =main= and =origin/main= point to the release commit =cdc3741= (plus a follow-up docs-only commit closing PLAN 12.5 and updating this file). Nothing is left to do for 0.6.0 except optional follow-ups listed in Next Steps and Open Questions.
 
 * Completed
-- [X] Commit =56de7a8= (handoff change 1 + ODT fix): =blueprint-links.el= resolves links between files of the =master.org= document during export and lints missing linked files/sections (=blueprint-export-outside-links= default ='text=). ODT fix =blueprint--link-odt-custom-id-href= aligns custom-id hrefs with =org-export-get-reference= bookmarks via a buffer-local link filter. 19 tests in =test/blueprint-test-links.el=.
-- [X] Commit =f5c0c63= (handoff change 2): =#+BLUEPRINT_ADR_DIRECTORY:= in =blueprint-version.org=, ADRs one per file read/written there, keyword preserved by =blueprint--version-write=, =adr-single-file= leaves the declared directory alone, =snippets/adr-file.org= in =en= and =it=, =docs/adr/ADR-004-adr-directory.org= =#+STATUS: accepted=. 9 tests added in =test/blueprint-test-adr.el=.
-- [X] Commit for PLAN 9.42: =blueprint-export-answered-questions= (=hide= default omits =ANSWERED= items from export; =plain=, =section= with localized =answered-questions-heading= from =strings.org=, =as-is=). =PLAN.org= 9.42 DONE. 5 tests added in =test/blueprint-test-export.el=. Suite at 635 tests.
-- [X] Local verification (Emacs 31.1, Org 9.8.7): =make test= 635/635, =make lint= exit 0, zero new checkdoc messages vs =5d576a2=. Demos HTML have 0 =references.html= and all internal anchors resolve, lint unchanged from =5d576a2=. PDF (pdflatex + PlantUML) and ODT exports verified including ODT->PDF through LibreOffice: sources unchanged on disk, all link targets exist, closed answers omitted and open questions exported.
+- [X] Commits on =main=: =56de7a8= (document links in export and lint, with ODT custom-id href filter and 19 tests), =f5c0c63= (=BLUEPRINT_ADR_DIRECTORY=, ADR-004 =accepted=, snippets and template history), =1bdaf16= (PLAN 9.42 =blueprint-export-answered-questions= default ='hide=, =PLAN.org= 9.42 DONE). =blueprint-handoff.org= deleted and never committed.
+- [X] Release workflow two-step push (owner-authorized autonomous execution): push 1 up to =32d6942= ran =Tests= and =Lint= without triggering =Release=; all jobs green (test 29.1, 29.4, snapshot; byte-compile 29.1/29.4/snapshot; checkdoc; package-lint). Push 2 of =cdc3741= ran =Release=, =Tests= and =Lint=, all =success=.
+- [X] GitHub release =Blueprint v0.6.0= published at =https://github.com/kLeZ/blueprint.el/releases/tag/v0.6.0= with tag =v0.6.0= pointing to =cdc3741a4e18424ed6cc431e95ff83199ddf3f2b= and asset =blueprint-0.6.0.tar= (uncompressed =.tar=). Asset SHA256 =13cdae49acc8669c172ab8a6dff24ccef0a8f8be42e9ec4e25493d6b4e98b4e4= matches GitHub's recorded digest. Installed via =package-install-file= into an isolated directory: smoke test with real commands (=blueprint-init=, =blueprint-add-component=, =blueprint-add-question=, =blueprint-answer-question=, =blueprint-sync=) exported HTML keeping the open question, dropping the closed answer, no =ANSWERED= text and 0 =references.html= links.
+- [X] GitHub private vulnerability reporting enabled via REST API (=PUT /repos/kLeZ/blueprint.el/private-vulnerability-reporting=) and verified by GET (={"enabled": true}=). PLAN 12.5 marked DONE (Phase 12 still =TODO= because 12.7 MELPA is =DEFERRED=).
 
 * Decisions Made
-| Decision                                                                                                                                                                             | Rationale                                                                                                                | ADR                                  |
-|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------+--------------------------------------|
-| Commits directly on local =main=, no feature branches                                                                                                                                | User choice overriding handoff branch rule                                                                               |                                      |
-| Owner pushes by hand; agent does not push                                                                                                                                            | Handoff rule 2 and user instruction to give manual steps                                                                 |                                      |
-| Two commits at the end: context first, version bump last                                                                                                                             | Owner can push up to the context commit to run full CI without triggering =release.yml= (paths filter on =blueprint.el=) |                                      |
-| ODT filter fix and extra ODT test kept on top of patch 1                                                                                                                             | Handoff links otherwise lack bookmark targets in ODT                                                                     |                                      |
-| Defaults: =blueprint-export-outside-links= ='text=, link lint warnings on for broken document links, =BLUEPRINT_ADR_DIRECTORY=, =ADR-001-slug.org=, ADR-004 =accepted=, 9.42 ='hide= | All confirmed by owner                                                                                                   | =docs/adr/ADR-004-adr-directory.org= |
-| =blueprint-handoff.org= deleted                                                                                                                                                      | Owner instruction 2026-12-23                                                                                             |                                      |
+| Decision                                                            | Rationale                                                                                       | ADR                                  |
+|---------------------------------------------------------------------+-------------------------------------------------------------------------------------------------+--------------------------------------|
+| Autonomous push and GitHub settings by agent                        | User explicitly instructed "falle allora" (2026-12-23)                                          |                                      |
+| Two-step push (CI first on non-bump commit, release push second)    | =release.yml= does not wait for =Tests= or =Lint=; avoids publishing a release before CI passes |                                      |
+| Release defaults and ODT filter fix as in the three feature commits | Confirmed by owner                                                                              | =docs/adr/ADR-004-adr-directory.org= |
 
 * Files Touched
-| File                                                                                                        | Action                     | Notes                |
-|-------------------------------------------------------------------------------------------------------------+----------------------------+----------------------|
-| =blueprint-links.el=, =test/blueprint-test-links.el=                                                        | created                    | commit =56de7a8=     |
-| =blueprint-export.el=, =test/blueprint-test-export.el=                                                      | modified                   | links require + 9.42 |
-| =blueprint-adr.el=, =blueprint-core.el=, =test/blueprint-test-adr.el=                                       | modified                   | ADR directory        |
-| =templates/{en,it}/strings.org=, =templates/{en,it}/snippets/adr-file.org=, =blueprint-template-history.el= | modified/created           | committed            |
-| =docs/adr/ADR-004-adr-directory.org=                                                                        | created                    | =accepted=           |
-| =AGENTS.md=, =CHANGELOG.org=, =README.org=, =USAGE.org=, =PLAN.org=                                         | modified                   | committed            |
-| =blueprint-handoff.org=                                                                                     | deleted                    | never committed      |
-| =blueprint.el=, =CHANGELOG.org=                                                                             | modified in release commit | =0.6.0=              |
+| File                                                                                                        | Action           | Notes                                               |
+|-------------------------------------------------------------------------------------------------------------+------------------+-----------------------------------------------------|
+| =blueprint-links.el=, =test/blueprint-test-links.el=                                                        | created          | commit =56de7a8=, released                          |
+| =blueprint-export.el=, =test/blueprint-test-export.el=                                                      | modified         | links and 9.42                                      |
+| =blueprint-adr.el=, =blueprint-core.el=, =test/blueprint-test-adr.el=                                       | modified         | ADR directory                                       |
+| =templates/{en,it}/strings.org=, =templates/{en,it}/snippets/adr-file.org=, =blueprint-template-history.el= | modified/created | committed                                           |
+| =docs/adr/ADR-004-adr-directory.org=                                                                        | created          | =accepted=                                          |
+| =blueprint.el=, =CHANGELOG.org=                                                                             | modified         | 0.6.0 release in =cdc3741=                          |
+| =PLAN.org=, =CONTEXT.org=                                                                                   | modified         | 12.5 DONE and session context, pushed after release |
 
 * Next Steps
-1. Owner pushes the commit before the release bump to =origin/main= and waits for =Tests= and =Lint= (29.1, 29.4, snapshot, =package-lint=) to go green.
-2. Owner pushes the release commit (and =main= to it) to =origin/main=; =Release= creates tag =v0.6.0= and GitHub release =Blueprint v0.6.0= with =blueprint-0.6.0.tar=. Never push tag =v0.6.0= manually.
-3. Owner enables GitHub private vulnerability reporting in repository Settings (PLAN 12.5), which =SECURITY.org= and =CODE_OF_CONDUCT.org= rely on.
+1. Optional: verify DOCX export (=ox-pandoc=) of cross-file links on a machine with =ox-pandoc= installed; CHANGELOG 0.6.0 mentions DOCX, which was never verified here or in CI.
+2. Optional: user-level questions still open from earlier notes ([TAG: tag] printed on open questions in export, lint label format of =blueprint--link-problems=).
+3. Deferred roadmap items unchanged: PLAN 9.9, 9.20, 9.29, 9.36, 9.41 (WAIT) and 12.7 (MELPA).
 
 * Open Questions
-- DOCX export via =ox-pandoc= not run locally (=ox-pandoc= absent); CHANGELOG links bullet mentions DOCX. Owner to verify after release if desired.
+- Whether to remove =DOCX= from the CHANGELOG wording or verify =ox-pandoc= behavior in a future release.
 
 * Blockers
 - None

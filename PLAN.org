@@ -609,7 +609,7 @@ CLOSED: [2026-11-16 Mon]
 
 User decision (2026-11-16): the catalog of =blueprint-l10n.el= (one alist with every string in every language) is rejected; a language is a folder of files, with no code change to add one. Agreed so far (user, 2026-11-16): the skeletons the commands insert become template files in =templates/<lang>/snippets/=, resolved in the three tiers like the other templates; the remaining scalar values go in one Org file per language (=strings.org=); section titles are read from the templates of the language (the heading that carries the property); the sections the lint expects stay a fixed list of ids in the code, because the template Blueprint manages is the reference; available languages are discovered from the template folders (package and user). Former titles (user, 2026-11-16, option C): documents without the property are only those written by 0.4.x and earlier, a closed set, so their titles are one frozen list in the code next to the other readers of old formats, never extended; the fallback compares the current titles of the project language (from its templates) and that list. The =section-properties= migration stays optional (ADR-002).
 
-* TODO Phase 12 --- Open-source readiness [6/7]
+* TODO Phase 12 --- Open-source readiness [7/7]
 The project went public in November 2026 (r/emacs, r/orgmode). What a project open to outside contributors needs.
 
 ** DONE 12.1 Contributor documentation
@@ -628,8 +628,11 @@ CLOSED: [2026-11-16 Mon]
 CLOSED: [2026-11-16 Mon]
 =Maintainer:= and =Homepage:= in =blueprint.el= (=Homepage:= replaces the equivalent =URL:=).
 
-** TODO 12.5 Contact address for maintainer, conduct and security
+** DONE 12.5 Contact address for maintainer, conduct and security
+CLOSED: [2026-12-23 Wed]
 =Author:= and =Maintainer:= now carry the address of the commits (user, 2026-11-16) and =lisp-mnt= parses them. Still open: GitHub private vulnerability reporting is off, and =SECURITY.org= and =CODE_OF_CONDUCT.org= rely on it: the user has to enable it in the repository settings.
+
+*Done (2026-12-23)*: GitHub private vulnerability reporting enabled through the REST API (=PUT /repos/kLeZ/blueprint.el/private-vulnerability-reporting=, authorized by the user) and verified with a GET (=enabled: true=). =SECURITY.org= and =CODE_OF_CONDUCT.org= point to an active channel now.
 
 ** DONE 12.6 License header
 CLOSED: [2026-11-16 Mon]
