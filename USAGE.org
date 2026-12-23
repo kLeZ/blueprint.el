@@ -550,9 +550,21 @@ The decision taken and the alternatives considered.
 Positive, negative and neutral consequences.
 #+end_example
 
+** One file per ADR
+
+A repository that keeps its ADRs one per file declares their directory, relative to the project root, in =.blueprint/blueprint-version.org=:
+
+#+begin_src org
+  ,#+BLUEPRINT_ADR_DIRECTORY: docs/adr
+#+end_src
+
+Then =blueprint-adr-new= creates a file there, for example =docs/adr/ADR-001-postgresql-as-the-primary-database.org=, with =#+STATUS:= and =#+DATE:= as keywords. If the directory already has ADRs, the new name follows the last one: with or without =ADR-=, same number of digits. The list and the changelog read both these files and the ADRs already in =adr.org=, whose numbers are not reused. A file with number zero (=ADR-000-template.org=) is taken as a template and skipped.
+
+If the project has no =blueprint-version.org=, write it first with =v= in =C-c b ^= (workflow 14). If the declared directory is inside the data directory and you rename that with =blueprint-migrate-directory=, update the keyword by hand.
+
 ** ADR lifecycle
 
-The states are =proposed=, then =accepted= (or =deprecated= / =superseded=). Update =:STATUS:= by hand after validating with the client.
+The states are =proposed=, then =accepted= (or =deprecated= / =superseded=). Update =:STATUS:= (=#+STATUS:= in a file of its own) by hand after validating with the client.
 
 ** List the ADRs
 
@@ -560,7 +572,7 @@ The states are =proposed=, then =accepted= (or =deprecated= / =superseded=). Upd
   M-x blueprint-adr-list  (or: C-c b n)
 #+end_src
 
-Opens a =*Blueprint ADRs*= buffer with the title and state of every ADR. =RET= on an ADR opens =adr.org= at its heading.
+Opens a =*Blueprint ADRs*= buffer with the title and state of every ADR. =RET= on an ADR opens =adr.org= at its heading, or the file of the ADR.
 
 -----
 

@@ -1,0 +1,15 @@
+#+TITLE: {{ID}}: {{TITLE}}
+#+DATE: {{DATE}}
+#+STATUS: proposed
+
+* Contesto
+
+Situazione e forze in gioco che hanno motivato questa decisione.
+
+* Decisione
+
+La decisione presa e le alternative considerate.
+
+* Conseguenze
+
+Conseguenze positive, negative e neutre di questa decisione.

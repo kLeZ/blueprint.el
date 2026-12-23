@@ -229,5 +229,105 @@ and reach the changelog, without any migration."
       (should (eq (lookup-key tabulated-list-mode-map (kbd "RET")) before))
       (kill-buffer "*Blueprint ADRs*"))))
 
+;;; --- One file per ADR in the directory the project declares (ADR-004) ---
+
+(defun blueprint-test-adr--declare-directory (dir)
+  "Declare DIR as the ADR directory of the current project."
+  (blueprint-test--write-file
+   ".blueprint/blueprint-version.org"
+   (format "#+TITLE: V\n#+BLUEPRINT_VERSION: 0.5.0\n#+BLUEPRINT_MIGRATIONS:\n#+BLUEPRINT_ADR_DIRECTORY: %s\n" dir)))
+
+(ert-deftest blueprint-test-adr-directory/files-are-read ()
+  "ADR-NNN and NNNN files are read: title without the prefix, status, date.
+The template (number zero) and other files are not ADRs."
+  (blueprint-test--with-project
+    (blueprint-test-adr--declare-directory "docs/adr")
+    (blueprint-test--write-file "docs/adr/ADR-010-code.org" "#+TITLE: ADR-010: Code\n#+STATUS: Accepted\n#+DATE: 2026-02-01\n")
+    (blueprint-test--write-file "docs/adr/0002-dati.org" "#+TITLE: 0002 \u2014 Dati\n")
+    (blueprint-test--write-file "docs/adr/ADR-000-template.org" "#+TITLE: ADR-000: Titolo\n")
+    (blueprint-test--write-file "docs/adr/README.org" "#+TITLE: Elenco\n")
+    (should (equal (mapcar (lambda (e) (list (plist-get e :number) (plist-get e :title)
+                                             (plist-get e :status) (plist-get e :date)))
+                           (blueprint--adr-entries))
+                   '(("0002" "Dati" "unknown" nil)
+                     ("010" "Code" "accepted" "2026-02-01"))))))
+
+(ert-deftest blueprint-test-adr-directory/undeclared-is-not-read ()
+  "Without the keyword such files are not looked for."
+  (blueprint-test--with-project
+    (blueprint-test--write-file "docs/adr/ADR-001-code.org" "#+TITLE: ADR-001: Code\n")
+    (should-not (blueprint--adr-entries))
+    (should (equal (blueprint--adr-next-number) "0001"))))
+
+(ert-deftest blueprint-test-adr-directory/new-in-empty-directory ()
+  "The first ADR creates the directory and ADR-001-slug.org, not adr.org."
+  (blueprint-test--with-project
+    (blueprint-test-adr--declare-directory "docs/adr")
+    (let ((file (expand-file-name "docs/adr/ADR-001-perche-code-e-non-rest.org")))
+      (blueprint-adr-new "Perch\u00e9 code, e non REST?")
+      (should (equal (file-truename (buffer-file-name)) (file-truename file)))
+      (let ((text (blueprint-test--read-file file)))
+        (should (string-prefix-p "#+TITLE: ADR-001: Perch\u00e9 code, e non REST?\n" text))
+        (should (string-match-p "^#\\+STATUS: proposed$" text))
+        (should (string-match-p "^\\* Contesto$" text))
+        (should-not (string-match-p "{{" text))))))
+
+(ert-deftest blueprint-test-adr-directory/new-follows-existing-names ()
+  "A new file has the prefix and the digits of the ones already there."
+  (blueprint-test--with-project
+    (blueprint-test-adr--declare-directory "docs/adr")
+    (blueprint-test--write-file "docs/adr/0007-code.org" "#+TITLE: 0007: Code\n")
+    (let ((dir default-directory))
+      (blueprint-adr-new "Nuova")
+      (should (file-exists-p (expand-file-name "docs/adr/0008-nuova.org" dir)))
+      (should-not (file-exists-p (expand-file-name ".blueprint/adr.org" dir))))))
+
+(ert-deftest blueprint-test-adr-directory/numbers-go-past-adr-org ()
+  "ADRs already in adr.org stay readable and their numbers are not reused."
+  (blueprint-test--with-project
+    (blueprint-test--write-adr-file "* ADR 0003: Vecchia\n:PROPERTIES:\n:STATUS: accepted\n:END:\n")
+    (blueprint-test-adr--declare-directory "docs/adr")
+    (let ((default-directory default-directory))
+      (blueprint-adr-new "Nuova"))
+    (should (equal (mapcar (lambda (e) (plist-get e :number)) (blueprint--adr-entries))
+                   '("0003" "004")))))
+
+(ert-deftest blueprint-test-adr-directory/list-and-changelog ()
+  "The list shows the file name; an accepted ADR reaches the changelog."
+  (blueprint-test--with-project
+    (blueprint-test-adr--declare-directory "docs/adr")
+    (blueprint-test--write-file "docs/adr/ADR-001-code.org" "#+TITLE: ADR-001: Code\n#+STATUS: accepted\n#+DATE: 2026-02-01\n")
+    (blueprint-adr-list)
+    (with-current-buffer "*Blueprint ADRs*"
+      (should (string-match-p "ADR-001-code.org" (buffer-string))))
+    (kill-buffer "*Blueprint ADRs*")
+    (require 'blueprint-changelog)
+    (should (equal (blueprint--changelog-adr-accepted)
+                   '(("001" "Code" "2026-02-01"))))))
+
+(ert-deftest blueprint-test-adr-directory/declared-legacy-directory-is-not-legacy ()
+  "Declaring .blueprint/adr makes it current: no migration would empty it."
+  (blueprint-test--with-project
+    (blueprint-test-adr--write-legacy "0001" "use-postgres" "Use PostgreSQL" "accepted")
+    (should (blueprint--adr-legacy-files))
+    (blueprint-test-adr--declare-directory ".blueprint/adr")
+    (should-not (blueprint--adr-legacy-files))
+    (should (equal (mapcar (lambda (e) (plist-get e :title)) (blueprint--adr-entries))
+                   '("Use PostgreSQL")))))
+
+(ert-deftest blueprint-test-adr-directory/version-write-keeps-the-keyword ()
+  "Rewriting the version file, as every migration does, keeps the setting."
+  (blueprint-test--with-project
+    (blueprint-test-adr--declare-directory "docs/adr")
+    (blueprint--version-write "0.6.0" '("agenda-ids"))
+    (should (equal (blueprint--adr-directory)
+                   (file-name-as-directory (expand-file-name "docs/adr" (blueprint--root)))))))
+
+(ert-deftest blueprint-test-adr-directory/absolute-path-is-an-error ()
+  "An absolute directory would work on one machine only."
+  (blueprint-test--with-project
+    (blueprint-test-adr--declare-directory "/srv/adr")
+    (should-error (blueprint--adr-entries) :type 'user-error)))
+
 (provide 'blueprint-test-adr)
 ;;; blueprint-test-adr.el ends here

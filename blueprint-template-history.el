@@ -47,6 +47,8 @@
      "54e78878146186f9b72a06eb03681a63")
     ("en/snippets/adr-entry.org"
      "6da59658c1573d898ad536d39c2e9e2b")
+    ("en/snippets/adr-file.org"
+     "00b41feaeb8b3c223f2e838ea47ffa36")
     ("en/snippets/functional-area.org"
      "e33b6d771633f7f1cc4465754358fb05")
     ("en/snippets/functional-entity.org"
@@ -130,6 +132,8 @@
      "867767067284bd08968c0c60be25222b")
     ("it/snippets/adr-entry.org"
      "7d5cf043ff18720acd939af7c4c9055b")
+    ("it/snippets/adr-file.org"
+     "d87597aa20b8d8debbdf5a16f8711e7a")
     ("it/snippets/functional-area.org"
      "c949e2cb9d34c65d2d179615f67a0fb0")
     ("it/snippets/functional-entity.org"

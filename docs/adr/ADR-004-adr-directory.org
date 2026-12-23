@@ -1,0 +1,48 @@
+#+TITLE: ADR-004: ADRs one per file in a directory the project declares
+#+DATE: 2026-12-23
+#+STATUS: accepted
+
+* Context
+
+Since 2026-03 =blueprint-adr-new= appends every ADR to one file, =adr.org= in the data directory. Many repositories already keep their ADRs one per file, usually in =docs/adr/= with names such as =ADR-001-title.org=: a file per decision gives each one its own history, its own review and a stable link. In such a repository the ADR commands find nothing, the changelog says there are no accepted ADRs, and a new ADR goes to a second place with a number already taken. This repository is an example: its own ADRs are in =docs/adr/= and Blueprint does not see them.
+
+Blueprint does read files named =NNNN-slug.org= in =adr/= in the data directory, but as an old format, which the migration =adr-single-file= moves into =adr.org=.
+
+* Decision
+
+A project can declare where it keeps its ADRs, one per file, in =blueprint-version.org=:
+
+#+begin_src org
+  ,#+BLUEPRINT_ADR_DIRECTORY: docs/adr
+#+end_src
+
+The path is relative to the project root. With the keyword, =blueprint-adr-new= creates a file there and the list and the changelog read the files there, together with whatever =adr.org= already holds. Without it nothing changes. Names with and without the =ADR-= prefix, with three or four digits, are read; a new file follows the ones already there.
+
+* Alternatives Considered
+
+** Keyword in the version file (chosen)
+- Pro: it travels with the repository, so every author and the CI see the same ADRs.
+- Pro: same place and same mechanism as =#+BLUEPRINT_LANGUAGE:= (ADR-003, D1).
+- Con: a setting written by hand in a file that Blueprint rewrites: =blueprint--version-write= must preserve it.
+
+** User option (defcustom)
+- Pro: the usual way to configure a package.
+- Con: where the ADRs are is a fact about the project, not a taste of the user: two people would write them in two places, and batch commands would not see the value. ADR-001 records the same problem with =.dir-locals.el=.
+
+** Look for =docs/adr/= and similar directories without a setting
+- Pro: nothing to configure.
+- Con: a guess that can read files that are not ADRs of this project, and changes the behavior of existing projects.
+
+** One file per ADR for everybody
+- Con: it reverses the choice of 2026-03 and asks every project to migrate (ADR-002).
+
+* Consequences
+
+** Positive
+- Blueprint can be adopted in a repository that already has its ADRs, without moving them.
+
+** Negative
+- Two current formats to maintain instead of one.
+
+** Risks
+- =blueprint-migrate-directory= does not rewrite the keyword: it matters only when the declared directory is inside the data directory.

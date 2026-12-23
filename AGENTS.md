@@ -110,6 +110,10 @@ The language of the document belongs to the project: `#+BLUEPRINT_LANGUAGE:` in 
 - Markers: the code writes `blueprint-marker-to-validate` / `blueprint-marker-to-review` and `[SOURCE: x]`; it reads with `blueprint--to-validate-regexp`, `blueprint--to-review-regexp`, `blueprint--source-regexp`, which also match the Italian forms.
 - Every language folder has the same files, the same `:BLUEPRINT_SECTION:` set per template, the same `strings.org` keys and the same placeholders per snippet (`blueprint-test-l10n/language-folders-match`, `.../every-language-has-the-same-templates`). Change every language. Regenerate `blueprint-template-history.el` after any change to a file of `templates/`.
 
+### Where the ADRs are (docs/adr/ADR-004-adr-directory.org)
+
+`blueprint--adr-entries` is the only reader: it joins `adr.org`, the pre-2026-03 files (`blueprint--adr-legacy-files`) and, when the project declares `#+BLUEPRINT_ADR_DIRECTORY:` in its version file, the files of that directory. The declared directory is a current format, never an old one: `blueprint--adr-legacy-files` returns nothing when it is the same directory, otherwise the `adr-single-file` migration would move and delete the files. `blueprint--version-write` rewrites the whole version file, so every keyword a user can add there must be preserved explicitly.
+
 ### Key Org keywords
 
 `#+BLUEPRINT_DEPENDS: comp1 comp2` in a component's `arc42.org` is the sole mechanism for declaring inter-component dependencies. C4 diagram generation and the dependency graph both parse this keyword.
@@ -148,7 +152,7 @@ Tests in `test/` use ERT. The macro `blueprint-test--with-project` creates a tem
 | `blueprint-test-health.el`     | Metrics and health score (document only: master.org and its includes)                                                                                                                            |
 | `blueprint-test-lint.el`       | Linter (incl. missing-file fix), project lint over every included file, missing includes                                                                                                         |
 | `blueprint-test-c4.el`         | Keyword extraction, C4 generation                                                                                                                                                                |
-| `blueprint-test-adr.el`        | ADR numbering and creation                                                                                                                                                                       |
+| `blueprint-test-adr.el`        | ADR numbering and creation, one file per ADR in the declared directory                                                                                                                           |
 | `blueprint-test-sync.el`       | Master sync and markers                                                                                                                                                                          |
 | `blueprint-test-content.el`    | Glossary, references, questions (also from functional/infrastructure)                                                                                                                            |
 | `blueprint-test-risks.el`      | Pattern matching (exported text of included documents only) and structural checks                                                                                                                |
@@ -182,7 +186,7 @@ Tests in `test/` use ERT. The macro `blueprint-test--with-project` creates a tem
 ```
 .blueprint/
 ├── components/
-├── adr/                   # created empty; ADRs live in .blueprint/adr.org
+├── adr/                   # created empty; ADRs live in .blueprint/adr.org (or in #+BLUEPRINT_ADR_DIRECTORY:)
 └── templates/             # project overrides, initially empty
 enterprise/
 ├── context.org            # from enterprise-context.org

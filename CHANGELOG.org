@@ -7,6 +7,10 @@ All notable changes to this project are documented in this file. Versions follow
 
 * Unreleased
 
+** ADRs one per file (ADR-004)
+- A project can keep its ADRs one per file in a directory of its choice: =#+BLUEPRINT_ADR_DIRECTORY: docs/adr= in =.blueprint/blueprint-version.org=. =blueprint-adr-new= creates =ADR-NNN-slug.org= there (or follows the names of the files it finds), =blueprint-adr-list= and the changelog read them. Without the keyword nothing changes.
+- New skeleton =snippets/adr-file.org= in every language. A language folder of the user without it falls back as usual.
+
 ** Links between the files of the document
 - A link from one file of the document to another (=[[file:glossary.org::*Order][order]]=) leads to the right section of the exported PDF, ODT, HTML and DOCX. Until now it was exported as a link to a file the reader does not have. The two links of the =master.org= template to =references.org= are fixed too.
 - A link to an Org file outside the document, such as an ADR, is exported as plain text: see the new option =blueprint-export-outside-links= (=keep= restores the previous behavior).

@@ -32,11 +32,22 @@
 ;; directory of the data directory (NNNN-slug.org with #+STATUS:).
 ;; They are read as they are (`blueprint--adr-entries'); moving them
 ;; into adr.org is an optional step of `blueprint-project-upgrade'.
+;;
+;; A project can also keep its ADRs one per file in a directory of its
+;; choice (docs/adr/ADR-004): it declares the directory, relative to
+;; the project root, in .blueprint/blueprint-version.org:
+;;
+;;   #+BLUEPRINT_ADR_DIRECTORY: docs/adr
+;;
+;; New ADRs then become files there (ADR-NNN-slug.org), and no
+;; migration ever moves them.
 
 ;;; Code:
 
 (require 'blueprint-core)
 (require 'org-element)
+(require 'subr-x)
+(require 'ucs-normalize)
 
 (defun blueprint--adr-file ()
   "Return the path to the consolidated ADR file (adr.org in the data directory)."
@@ -51,10 +62,73 @@ are still read (see `blueprint--adr-entries') and can be moved into
 adr.org with `blueprint-project-upgrade'."
   (blueprint--data-path "adr"))
 
+(defconst blueprint--adr-file-regexp
+  "\\`\\(ADR-\\)?\\([0-9]\\{3,4\\}\\)-.*\\.org\\'"
+  "Name of an ADR file in the directory the project declares.
+Group 1 is the prefix, group 2 the number.")
+
+(defun blueprint--adr-directory ()
+  "Return the directory where the project keeps one file per ADR, or nil.
+It is #+BLUEPRINT_ADR_DIRECTORY: of the version file, relative to the
+project root.  It is a setting of the project, not of the user: the
+other people working on it and the CI must see the same ADRs."
+  (let ((dir (blueprint--org-keyword (blueprint--version-file)
+                                     "BLUEPRINT_ADR_DIRECTORY")))
+    (when dir
+      (when (file-name-absolute-p dir)
+        (user-error "BLUEPRINT_ADR_DIRECTORY must be relative to the project: %s"
+                    dir))
+      (file-name-as-directory (expand-file-name dir (blueprint--root))))))
+
+(defun blueprint--adr-directory-files ()
+  "Return the ADR files of `blueprint--adr-directory', sorted by number.
+Number zero is skipped: it is the template by convention."
+  (let ((dir (blueprint--adr-directory)))
+    (and dir
+         (file-directory-p dir)
+         (sort (cl-remove-if
+                (lambda (f) (zerop (blueprint--adr-file-number f)))
+                (directory-files dir t blueprint--adr-file-regexp))
+               (lambda (a b) (< (blueprint--adr-file-number a)
+                                (blueprint--adr-file-number b)))))))
+
+(defun blueprint--adr-file-number (file)
+  "Return the number in the name of the ADR file FILE, as an integer."
+  (let ((name (file-name-nondirectory file)))
+    (if (string-match blueprint--adr-file-regexp name)
+        (string-to-number (match-string 2 name))
+      0)))
+
+(defun blueprint--adr-directory-entry (file)
+  "Return the ADR plist of FILE, an ADR of `blueprint--adr-directory'.
+As `blueprint--adr-legacy-entry', but the number keeps the digits of
+the file name and the title loses an \"ADR-NNN: \" prefix too."
+  (let* ((name (file-name-nondirectory file))
+         (num (and (string-match blueprint--adr-file-regexp name)
+                   (match-string 2 name)))
+         (title (or (blueprint--org-keyword file "TITLE")
+                    (file-name-base file))))
+    (list :number num
+          :title (if (string-match
+                      "\\`\\(?:ADR[- ]?\\)?[0-9]+[ \t]*[-\u2013\u2014:]+[ \t]*\\(.+\\)\\'"
+                      title)
+                     (match-string 1 title)
+                   title)
+          :status (downcase (or (blueprint--org-keyword file "STATUS")
+                                "unknown"))
+          :date (blueprint--org-keyword file "DATE")
+          :file file
+          :heading nil
+          :legacy nil)))
+
 (defun blueprint--adr-legacy-files ()
-  "Return the ADR files of the one-file-per-ADR model, sorted."
-  (let ((dir (blueprint--adr-legacy-dir)))
+  "Return the ADR files of the one-file-per-ADR model, sorted.
+None when the project declares that same directory as the place of its
+ADRs: there they are the current format, and no migration moves them."
+  (let ((dir (blueprint--adr-legacy-dir))
+        (declared (blueprint--adr-directory)))
     (and (file-directory-p dir)
+         (not (and declared (file-equal-p dir declared)))
          (sort (directory-files dir t "\\`[0-9]\\{4\\}-.*\\.org\\'")
                #'string<))))
 
@@ -83,9 +157,11 @@ its \"NNNN -- \" prefix (any dash), status and date from #+STATUS: and
 A list of plists (:number :title :status :date :file :heading
 :legacy): the level-1 headings `* ADR NNNN: Title' of adr.org (status
 and date from the PROPERTIES drawer; headings the export leaves out,
-like the template's :noexport: example ADR 0000, are skipped) and the
+like the template's :noexport: example ADR 0000, are skipped), the
 ADR files of the older one-file-per-ADR model (:legacy t), which are
-read as they are, without asking for a migration."
+read as they are, without asking for a migration, and the files of
+`blueprint--adr-directory'.  :heading is nil for an ADR in a file of
+its own."
   (let ((file (blueprint--adr-file))
         (entries '()))
     (when (file-exists-p file)
@@ -112,15 +188,20 @@ read as they are, without asking for a migration."
                         entries))))))))
     (dolist (f (blueprint--adr-legacy-files))
       (push (blueprint--adr-legacy-entry f) entries))
-    (sort entries (lambda (a b)
-                    (string< (plist-get a :number) (plist-get b :number))))))
+    (dolist (f (blueprint--adr-directory-files))
+      (push (blueprint--adr-directory-entry f) entries))
+    ;; By value: "010" and "0002" may live in the same project.
+    (sort (nreverse entries)
+          (lambda (a b)
+            (< (string-to-number (plist-get a :number))
+               (string-to-number (plist-get b :number)))))))
 
-(defun blueprint--adr-next-number ()
-  "Return the next ADR number as a zero-padded 4-digit string.
+(defun blueprint--adr-next-number (&optional width)
+  "Return the next ADR number, zero-padded to WIDTH digits (default 4).
 One past the highest number among the `* ADR NNNN:' headings of
 adr.org (the template's example ADR 0000 included, so numbering
-starts at 0001) and the ADR files of the one-file-per-ADR model.
-Returns \"0001\" when there is no ADR."
+starts at 0001), the ADR files of the one-file-per-ADR model and those
+of `blueprint--adr-directory'.  Returns \"0001\" when there is no ADR."
   (let ((file (blueprint--adr-file))
         (max-num 0))
     (when (file-exists-p file)
@@ -133,7 +214,9 @@ Returns \"0001\" when there is no ADR."
     (dolist (f (blueprint--adr-legacy-files))
       (setq max-num (max max-num (string-to-number
                                   (substring (file-name-nondirectory f) 0 4)))))
-    (format "%04d" (1+ max-num))))
+    (dolist (f (blueprint--adr-directory-files))
+      (setq max-num (max max-num (blueprint--adr-file-number f))))
+    (format (format "%%0%dd" (or width 4)) (1+ max-num))))
 
 (defun blueprint--adr-ensure-file ()
   "Create adr.org in the data directory from template if absent.
@@ -150,31 +233,71 @@ Return its path."
         (with-temp-file file (insert content))))
     file))
 
-;;;###autoload
-(defun blueprint-adr-new (title)
-  "Add a new Architecture Decision Record with TITLE to adr.org.
-The ADR is appended as a level-1 heading with STATUS=proposed in its
-PROPERTIES drawer.  Creates adr.org from template if absent."
-  (interactive "sADR title: ")
+(defun blueprint--adr-slug (title)
+  "Return TITLE as the slug of a file name: lower case, hyphens, no accents."
+  (let* ((plain (replace-regexp-in-string
+                 "[\u0300-\u036f]" "" (ucs-normalize-NFD-string (downcase title))))
+         (slug (string-trim (replace-regexp-in-string "[^a-z0-9]+" "-" plain)
+                            "-+" "-+")))
+    (if (string-empty-p slug) "untitled" slug)))
+
+(defun blueprint--adr-create-file (title)
+  "Create the file of a new ADR with TITLE in `blueprint--adr-directory'.
+The name follows the files already there: with or without the \"ADR-\"
+prefix, same number of digits; ADR-NNN-slug.org in an empty directory.
+Return (ID . FILE), where ID is the name up to the number."
+  (let* ((dir (blueprint--adr-directory))
+         (last (car (last (blueprint--adr-directory-files))))
+         (name (and last (file-name-nondirectory last)))
+         (found (and name (string-match blueprint--adr-file-regexp name)))
+         (prefix (if found (or (match-string 1 name) "") "ADR-"))
+         (width (if found (length (match-string 2 name)) 3))
+         (id (concat prefix (blueprint--adr-next-number width)))
+         (file (expand-file-name
+                (format "%s-%s.org" id (blueprint--adr-slug title)) dir)))
+    (make-directory dir t)
+    (with-temp-file file
+      (insert (string-trim-right
+               (blueprint--snippet
+                "adr-file" `(("ID" . ,id) ("TITLE" . ,title)
+                             ("DATE" . ,(format-time-string "%Y-%m-%d")))))
+              "\n"))
+    (cons id file)))
+
+(defun blueprint--adr-append (title)
+  "Append a new ADR with TITLE to adr.org, created from template if absent.
+Return (ID . FILE)."
   (let* ((file (blueprint--adr-ensure-file))
          (num (blueprint--adr-next-number))
          (date (format-time-string "%Y-%m-%d"))
          (entry (blueprint--snippet "adr-entry"
-                                `(("NUMBER" . ,num) ("TITLE" . ,title)
-                                  ("DATE" . ,date)))))
+                                    `(("NUMBER" . ,num) ("TITLE" . ,title)
+                                      ("DATE" . ,date)))))
     (with-current-buffer (find-file-noselect file)
       (goto-char (point-max))
       (unless (bolp) (insert "\n"))
       (blueprint--insert-aligned entry)
       (save-buffer))
-    (find-file file)
-    (message "Added ADR %s: %s" num title)))
+    (cons (concat "ADR " num) file)))
+
+;;;###autoload
+(defun blueprint-adr-new (title)
+  "Add a new Architecture Decision Record with TITLE, with status proposed.
+It is a new file in the directory the project declares with
+#+BLUEPRINT_ADR_DIRECTORY: in its version file; without one, a level-1
+heading appended to adr.org, created from template if absent."
+  (interactive "sADR title: ")
+  (let ((new (if (blueprint--adr-directory)
+                 (blueprint--adr-create-file title)
+               (blueprint--adr-append title))))
+    (find-file (cdr new))
+    (message "Added %s: %s" (car new) title)))
 
 ;;;###autoload
 (defun blueprint-adr-list ()
   "Display a list of all ADRs of the project.
-The ADRs of adr.org and those of the older one-file-per-ADR model
-\(see `blueprint--adr-entries').  RET on an entry opens its file, at
+The ADRs of adr.org and those with a file of their own (see
+`blueprint--adr-entries').  RET on an entry opens its file, at
 the heading for an ADR of adr.org."
   (interactive)
   (let ((entries
@@ -183,9 +306,7 @@ the heading for an ADR of adr.org."
                          (vector (format "ADR %s: %s" (plist-get e :number)
                                          (plist-get e :title))
                                  (plist-get e :status)
-                                 (if (plist-get e :legacy)
-                                     (file-name-nondirectory (plist-get e :file))
-                                   "adr.org"))))
+                                 (file-name-nondirectory (plist-get e :file)))))
                  (blueprint--adr-entries))))
     (if (null entries)
         (message "No ADRs found.")

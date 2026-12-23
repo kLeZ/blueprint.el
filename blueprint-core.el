@@ -185,10 +185,12 @@ MIGRATIONS is the list of step ids applied to the project.  LANGUAGE
 is the document language to declare; when nil, the one the file
 already declares is kept, and none is written if it declares none (a
 project without the keyword is Italian, see
-`blueprint--project-language').  Returns the file path."
+`blueprint--project-language').  #+BLUEPRINT_ADR_DIRECTORY:, which the
+user writes by hand, is kept too.  Returns the file path."
   (let* ((file (blueprint--version-file root))
          (language (or language
                        (blueprint--org-keyword file "BLUEPRINT_LANGUAGE")))
+         (adr-dir (blueprint--org-keyword file "BLUEPRINT_ADR_DIRECTORY"))
          (text-lang (or language blueprint--legacy-language))
          (title (blueprint--l10n 'version-file-title root text-lang))
          (intro (blueprint--l10n 'version-file-intro root text-lang)))
@@ -201,6 +203,7 @@ project without the keyword is Italian, see
                           (concat " " (mapconcat #'identity migrations " "))
                         ""))
               (if language (format "#+BLUEPRINT_LANGUAGE: %s\n" language) "")
+              (if adr-dir (format "#+BLUEPRINT_ADR_DIRECTORY: %s\n" adr-dir) "")
               "\n" intro "\n"))
     (blueprint--invalidate-cache file)
     file))

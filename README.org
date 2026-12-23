@@ -112,7 +112,7 @@ The health score (0--100) penalizes markers like =QUESTION=, =TBD=, and =FIXME= 
 - *Rule-based risk suggestions* --- deterministic pattern matching against component text to suggest common architectural risks (single point of failure, unclear ownership, missing monitoring, etc.)
 - *AI-assisted snippets (Ollama)* --- optional local LLM integration for section expansion, risk suggestion, and boilerplate generation. Fully offline, no data leaves the machine. Falls back to rule-based suggestions when Ollama is not running
 - *Prompt guardrails* --- context clamping, character limits, and sanitization (emails, IPs, passwords) for LLM prompts
-- *Architecture Decision Records (ADR)* --- automatic ADR creation and management in =.blueprint/adr/= with numbered files and status tracking
+- *Architecture Decision Records (ADR)* --- automatic ADR creation, numbering and status tracking, in one file (=.blueprint/adr.org=) or one file per decision in a directory the project declares (=docs/adr/=)
 - *Ripgrep search* --- project-wide search with predefined queries for open questions, TBDs, and FIXMEs (falls back to grep)
 - *Quick capture* --- =org-capture=-style note taking for notes, questions, and glossary terms
 - *Daily workflow command* --- one-key triage sequence (dashboard → focus → select component, ordered by penalty points over all its documents → select document → edit)
