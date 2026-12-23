@@ -1,63 +1,47 @@
 #+TITLE: Session Context
-#+VERSION: 3.0
+#+VERSION: 3.2
 #+CREATED: 2026-09-26T13:30:00+02:00
-#+UPDATED: 2026-11-17T11:00:00+01:00
+#+UPDATED: 2026-12-23T17:42:00+01:00
 #+STATUS: active
 
 * Current Task
-Release 0.5.0 (2026-11-17): the work of the =oss-l10n= branch (open-source readiness and localization, ADR-003) committed directly on main, as the user asked (no branch published). Before the commit: version bumped to 0.5.0, CHANGELOG section 0.5.0, English demo declared 0.5.0 (the Italian demo stays a 0.4.x project). Issue #1 (Doom Emacs user, missing master.org template): straight.el, elpaca and Doom build only the .el files; README recipes now have =:files (:defaults "templates")= and a Doom recipe (straight build verified locally, Doom and elpaca not). Found while checking the installation paths: the release .tar.gz could not be installed with package-install-file (no blueprint-pkg.el, and .tar.gz is not accepted); the workflow now builds a .tar with a generated blueprint-pkg.el (verified locally). The autoload of blueprint-menu copied the whole transient-define-prefix into the autoloads file (void-function before Transient loads); now an explicit autoload form, with a regression test. Suite 602/602.
+Feature work for release 0.6.0 is committed on local =main=. =blueprint-handoff.org= was deleted by owner instruction and never committed. The release commit bumping =Version:= to =0.6.0= in =blueprint.el= and renaming =* Unreleased= to =* 0.6.0= in =CHANGELOG.org= follows immediately on local =main= (kept as a separate commit because =release.yml= fires on pushes to =main= that touch =blueprint.el=, and does not wait for =test.yml= or =lint.yml=). Pushing is left to the owner.
 
 * Completed
-- [X] PLAN.org: emoji removed, state as Org keywords (=#+TODO: TODO WAIT | DONE DEFERRED CANCELLED=), CLOSED dates from the "Done (date)" text, [0/0] cookies on phases, HIGH/MEDIUM/LOW as [#A]/[#B]/[#C]; verified with org-element (84 DONE, 7 TODO, 4 DEFERRED, 1 WAIT)
-- [X] ADR-003 accepted (user decisions 2026-11-16)
-- [X] Makefile (test with glob over test/*.el, compile, checkdoc, package-lint, lint); CI test.yml and lint.yml use it. The old AGENTS.md command ran 531 tests out of 568
-- [X] orgfmt.el and fmt-docs.sh moved to scripts/, .prettierrc removed (proseWrap always)
-- [X] blueprint.el header: Maintainer, Homepage (replaces URL)
-- [X] CONTRIBUTING.org, CODE_OF_CONDUCT.org, SECURITY.org, issue forms, PR template; README links CONTRIBUTING
-- [X] AGENTS.md: commands via make, Italian sections (tests table, known bugs) translated
-- [X] Unwrapped (user rule, no hard wrap): AGENTS.md, README.org, ADR-001/002, templates/it, prose in the l10n catalog
-- [X] blueprint-l10n.el: section table (id -> titles) and string catalog en/it
-- [X] core: blueprint-default-language (en), project language from #+BLUEPRINT_LANGUAGE: (absent = it), section-find/goto-end/ensure-end/bounds/append-row, English marker constants and legacy regexps, per-language template lookup and provisioning, init with language
-- [X] modules: functional, runtime, nfr, questions, lint, health, dashboard, delivery, ci (JSON keys to-validate/to-review), history, agenda, adr, glossary, capture, references, changelog, diff, upgrade (UI English, template status per language)
-- [X] template history keyed "<lang>/<name>", flat history counted as it/
-- [X] tests: helpers default to it; UI/marker expectations updated
-- [X] templates/en (13 files, same sections as it, tables aligned); template history regenerated
-- [X] upgrade steps section-properties and english-markers (era "0.4.1 or earlier")
-- [X] test/blueprint-test-l10n.el (29 tests)
-- [X] Review fixes: lint title fallback accepts prefixes as before; property drawers excluded from word count and lint content; english-markers limited to Blueprint-owned files; demo CI output identical to 0.4.1 (unmigrated: only the migrations line; migrated: identical)
-- [X] docs: README (Document language section, markers, parts), USAGE, AGENTS (Document language section, test table), CHANGELOG Unreleased, PLAN phase 11 (11.1-11.4 done, 11.5 English demo, 11.6 Italian arc42 headings) and phase 12 (OSS)
-- [X] e2e batch check of an English project: init, component, area, flow, question, sync, ci-validate (no lint warnings)
+- [X] Commit =56de7a8= (handoff change 1 + ODT fix): =blueprint-links.el= resolves links between files of the =master.org= document during export and lints missing linked files/sections (=blueprint-export-outside-links= default ='text=). ODT fix =blueprint--link-odt-custom-id-href= aligns custom-id hrefs with =org-export-get-reference= bookmarks via a buffer-local link filter. 19 tests in =test/blueprint-test-links.el=.
+- [X] Commit =f5c0c63= (handoff change 2): =#+BLUEPRINT_ADR_DIRECTORY:= in =blueprint-version.org=, ADRs one per file read/written there, keyword preserved by =blueprint--version-write=, =adr-single-file= leaves the declared directory alone, =snippets/adr-file.org= in =en= and =it=, =docs/adr/ADR-004-adr-directory.org= =#+STATUS: accepted=. 9 tests added in =test/blueprint-test-adr.el=.
+- [X] Commit for PLAN 9.42: =blueprint-export-answered-questions= (=hide= default omits =ANSWERED= items from export; =plain=, =section= with localized =answered-questions-heading= from =strings.org=, =as-is=). =PLAN.org= 9.42 DONE. 5 tests added in =test/blueprint-test-export.el=. Suite at 635 tests.
+- [X] Local verification (Emacs 31.1, Org 9.8.7): =make test= 635/635, =make lint= exit 0, zero new checkdoc messages vs =5d576a2=. Demos HTML have 0 =references.html= and all internal anchors resolve, lint unchanged from =5d576a2=. PDF (pdflatex + PlantUML) and ODT exports verified including ODT->PDF through LibreOffice: sources unchanged on disk, all link targets exist, closed answers omitted and open questions exported.
 
 * Decisions Made
-| Decision                                                                                                        | Rationale                                                    | ADR        |
-|-----------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------+------------|
-| Sections found by :BLUEPRINT_SECTION: property, Italian titles as fallback                                      | User choice over anchors: uniform also where no component id | [[file:docs/adr/ADR-003-localized-templates.org][ADR-003 D2]] |
-| Language per project (#+BLUEPRINT_LANGUAGE: in blueprint-version.org), default en for new projects, absent = it | Foreign public; existing projects untouched                  | ADR-003 D1 |
-| One canonical English marker set, Italian ones read as legacy                                                   | User choice                                                  | ADR-003 D3 |
-| UI stays English; only document text is localized (confirmed by the user)                                       | Emacs convention                                             | ADR-003 D4 |
-| No MELPA recipe for now                                                                                         | User: when the software is more stable                       |            |
+| Decision                                                                                                                                                                             | Rationale                                                                                                                | ADR                                  |
+|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------+--------------------------------------|
+| Commits directly on local =main=, no feature branches                                                                                                                                | User choice overriding handoff branch rule                                                                               |                                      |
+| Owner pushes by hand; agent does not push                                                                                                                                            | Handoff rule 2 and user instruction to give manual steps                                                                 |                                      |
+| Two commits at the end: context first, version bump last                                                                                                                             | Owner can push up to the context commit to run full CI without triggering =release.yml= (paths filter on =blueprint.el=) |                                      |
+| ODT filter fix and extra ODT test kept on top of patch 1                                                                                                                             | Handoff links otherwise lack bookmark targets in ODT                                                                     |                                      |
+| Defaults: =blueprint-export-outside-links= ='text=, link lint warnings on for broken document links, =BLUEPRINT_ADR_DIRECTORY=, =ADR-001-slug.org=, ADR-004 =accepted=, 9.42 ='hide= | All confirmed by owner                                                                                                   | =docs/adr/ADR-004-adr-directory.org= |
+| =blueprint-handoff.org= deleted                                                                                                                                                      | Owner instruction 2026-12-23                                                                                             |                                      |
 
 * Files Touched
-| File                                                       | Action   | Notes        |
-|------------------------------------------------------------+----------+--------------|
-| PLAN.org                                                   | modified | org keywords |
-| docs/adr/ADR-003-localized-templates.org                   | modified | accepted     |
-| Makefile                                                   | created  |              |
-| .github/workflows/{test,lint}.yml                          | modified | make targets |
-| .github/ISSUE_TEMPLATE/*, .github/pull_request_template.md | created  |              |
-| CONTRIBUTING.org, CODE_OF_CONDUCT.org, SECURITY.org        | created  |              |
-| scripts/orgfmt.el, scripts/fmt-docs.sh                     | moved    |              |
-| AGENTS.md, README.org, blueprint.el                        | modified |              |
+| File                                                                                                        | Action                     | Notes                |
+|-------------------------------------------------------------------------------------------------------------+----------------------------+----------------------|
+| =blueprint-links.el=, =test/blueprint-test-links.el=                                                        | created                    | commit =56de7a8=     |
+| =blueprint-export.el=, =test/blueprint-test-export.el=                                                      | modified                   | links require + 9.42 |
+| =blueprint-adr.el=, =blueprint-core.el=, =test/blueprint-test-adr.el=                                       | modified                   | ADR directory        |
+| =templates/{en,it}/strings.org=, =templates/{en,it}/snippets/adr-file.org=, =blueprint-template-history.el= | modified/created           | committed            |
+| =docs/adr/ADR-004-adr-directory.org=                                                                        | created                    | =accepted=           |
+| =AGENTS.md=, =CHANGELOG.org=, =README.org=, =USAGE.org=, =PLAN.org=                                         | modified                   | committed            |
+| =blueprint-handoff.org=                                                                                     | deleted                    | never committed      |
+| =blueprint.el=, =CHANGELOG.org=                                                                             | modified in release commit | =0.6.0=              |
 
 * Next Steps
-1. Released 2026-11-17: main 652453f pushed, workflow created tag v0.5.0 on the same commit and the release with blueprint-0.5.0.tar (installed with package-install-file: ok); Tests (29.1, 29.4, snapshot) and Lint green. Issue #1 answered with the 0.5.0 recipe, stated as untested (the user does not use Doom); README Doom section marked the same way. Waiting for the reporter
-2. Before every commit: scripts/fmt-docs.sh, then gen-template-history.sh if templates changed (rule in AGENTS.md)
-3. README screenshots from the English demo (needs a graphical Emacs)
-4. User: enable GitHub private vulnerability reporting (12.5)
+1. Owner pushes the commit before the release bump to =origin/main= and waits for =Tests= and =Lint= (29.1, 29.4, snapshot, =package-lint=) to go green.
+2. Owner pushes the release commit (and =main= to it) to =origin/main=; =Release= creates tag =v0.6.0= and GitHub release =Blueprint v0.6.0= with =blueprint-0.6.0.tar=. Never push tag =v0.6.0= manually.
+3. Owner enables GitHub private vulnerability reporting in repository Settings (PLAN 12.5), which =SECURITY.org= and =CODE_OF_CONDUCT.org= rely on.
 
 * Open Questions
-- GitHub private vulnerability reporting is disabled (SECURITY.org relies on it)
-- CONTEXT.org tracked in a public repository
+- DOCX export via =ox-pandoc= not run locally (=ox-pandoc= absent); CHANGELOG links bullet mentions DOCX. Owner to verify after release if desired.
 
 * Blockers
 - None
